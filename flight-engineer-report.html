@@ -140,6 +140,11 @@ textarea{height:auto;min-height:4.8rem;padding:.8rem 1rem;resize:none;font:600 1
 .outlined{background:var(--sky);color:var(--black)}
 .outlined:hover{background:var(--dragonFruit);color:var(--black)}
 .btn[hidden]{display:none}
+/* restart: a text button, no fill; hover fades it to 60% */
+.btn-text{background:transparent;border-color:transparent;padding:0 .8rem;transition:opacity var(--fast) var(--ease),box-shadow var(--fast) var(--ease)}
+.btn-text:hover{opacity:.6}
+.btn-text:active{transform:none;opacity:.6}
+.btn-text.confirm{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
 .spacer{flex:1}
 
 /* ---------- summary ---------- */
@@ -338,6 +343,10 @@ textarea{height:auto;min-height:4.8rem;padding:.8rem 1rem;resize:none;font:600 1
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
     </button>
     <button type="button" class="btn primary" id="submit" hidden>Submit report</button>
+    <button type="button" class="btn btn-text" id="restart" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></svg>
+      <span id="restartLabel">Start again</span>
+    </button>
   </div>
   <p class="sr" id="announce" aria-live="polite"></p>
 </div>
@@ -485,6 +494,7 @@ textarea{height:auto;min-height:4.8rem;padding:.8rem 1rem;resize:none;font:600 1
     const sum = step === 4, w = step === 0;
     $("back").hidden = sum || w;
     $("edit").hidden = !sum;
+    $("restart").hidden = !sum; if (!sum) disarmRestart();
     $("next").hidden = step >= 3 || (w && whoView !== "name");
     $("submit").hidden = step !== 3;
     $("flyer").hidden = w || !who.name;
@@ -604,6 +614,27 @@ textarea{height:auto;min-height:4.8rem;padding:.8rem 1rem;resize:none;font:600 1
     } finally { sending = false; save(); }
   }
   addEventListener("online", () => { if (pending && submitted) send(); });
+
+  /* ===== restart: a fresh report for the next child (asks for a second tap) ===== */
+  let restartArmed = null;
+  function disarmRestart() { clearTimeout(restartArmed); restartArmed = null; $("restart").classList.remove("confirm"); $("restartLabel").textContent = "Start again"; }
+  $("restart").addEventListener("click", () => {
+    if (!restartArmed) {
+      $("restart").classList.add("confirm"); $("restartLabel").textContent = "Tap again to start over";
+      restartArmed = setTimeout(disarmRestart, 4000); return;
+    }
+    disarmRestart();
+    clearTimeout(retryT);
+    form.reset();
+    form.unit.classList.add("empty");
+    who = { name: "" }; submitted = false; pending = false; sent = false; bonusOpen = false;
+    showBonus(); fb.hidden = true; $("send").hidden = true;
+    try { localStorage.removeItem(KEY); } catch (e) {}
+    go(0);
+    if (roster) { whoView = "name"; renderWho(); }
+    $("announce").textContent = "Starting a new report.";
+  });
+  $("restart").addEventListener("blur", () => { if (restartArmed) disarmRestart(); });
 
   /* ===== start ===== */
   restore(); showBonus();
