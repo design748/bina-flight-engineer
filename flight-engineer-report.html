@@ -393,7 +393,7 @@ textarea{height:auto;min-height:4.8rem;padding:.8rem 1rem;resize:none;font:600 1
   const KEY = "bina-flight-engineer-report-v2";
   const form = document.getElementById("report");
   const $ = id => document.getElementById(id);
-  let step = 0, submitted = false, bonusOpen = false;
+  let step = 0, submitted = false, bonusOpen = false, resumeStep = 1;
   let who = { name: "" }, pending = false, sent = false;
 
   const read = () => ({
@@ -405,7 +405,7 @@ textarea{height:auto;min-height:4.8rem;padding:.8rem 1rem;resize:none;font:600 1
   });
   // the report starts fresh each new day (new lesson); answers survive reloads within the day
   const today = () => { const n = new Date(); return n.getFullYear() + "-" + (n.getMonth() + 1) + "-" + n.getDate(); };
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ day: today(), d: read(), step, submitted, bonusOpen, who, pending, sent })); } catch (e) {} };
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ day: today(), d: read(), step: step || resumeStep, submitted, bonusOpen, who, pending, sent })); } catch (e) {} };
   const restore = () => {
     let s = null; try { s = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
     if (!s || !s.d) return;
@@ -418,7 +418,9 @@ textarea{height:auto;min-height:4.8rem;padding:.8rem 1rem;resize:none;font:600 1
     if (s.who && typeof s.who.name === "string") who = { name: s.who.name };
     submitted = !!s.submitted; bonusOpen = !!s.bonusOpen || !!(d.change || d.changeWhy);
     pending = !!s.pending; sent = !!s.sent;
-    step = !who.name ? 0 : submitted ? 4 : Math.min(3, Math.max(1, s.step | 0 || 1));
+    // always open on "Who's flying today?"; the saved answers come back once the child taps Next
+    resumeStep = !who.name ? 1 : submitted ? 4 : Math.min(3, Math.max(1, s.step | 0 || 1));
+    step = 0;
   };
 
   /* ===== step 2 helpers ===== */
@@ -526,7 +528,12 @@ textarea{height:auto;min-height:4.8rem;padding:.8rem 1rem;resize:none;font:600 1
     if (step === 0) {
       const kid = form.querySelector("[name=kid]:checked");
       if (!kid) return need(0);
-      who.name = kid.value; return go(1);
+      const same1 = who.name && same(who.name, kid.value);
+      who.name = kid.value;
+      const to = same1 ? resumeStep : 1;
+      resumeStep = 1;
+      if (to === 4) buildSummary();
+      return go(to);
     }
     if (!filled(step)) return need(step);
     go(step + 1);
